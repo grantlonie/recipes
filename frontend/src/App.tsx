@@ -1,5 +1,4 @@
 import {
-  ArrowRightOnRectangleIcon,
   BeakerIcon,
   BookmarkIcon as BookmarkIconOutline,
   ClipboardDocumentListIcon,
@@ -7,7 +6,6 @@ import {
   Cog6ToothIcon,
   GlobeAltIcon,
   TagIcon,
-  UserCircleIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline'
 import { BookmarkIcon as BookmarkIconSolid } from '@heroicons/react/24/solid'
@@ -130,9 +128,9 @@ function AppShell() {
                   <IconButton
                     aria-expanded={settingsOpen}
                     aria-haspopup="menu"
-                    aria-label="Account"
+                    aria-label="Settings"
                     className="h-10 w-10"
-                    icon={<UserCircleIcon aria-hidden="true" className="h-7 w-7" />}
+                    icon={<Cog6ToothIcon aria-hidden="true" className="h-7 w-7" />}
                     onClick={() => setSettingsOpen(open => !open)}
                   />
                 }
@@ -163,44 +161,19 @@ function AppShell() {
                         Needs review ({needsReviewCount})
                       </Link>
                     ) : null}
-                    <Link
-                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-stone-700 hover:bg-orange-50 dark:text-stone-200 dark:hover:bg-stone-700"
-                      onClick={() => setSettingsOpen(false)}
-                      to="/settings"
-                    >
-                      <Cog6ToothIcon
-                        aria-hidden="true"
-                        className="h-5 w-5 text-orange-600 dark:text-orange-400"
-                      />
-                      Settings
-                    </Link>
                   </>
-                ) : (
-                  <>
-                    <Link
-                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-stone-700 hover:bg-orange-50 dark:text-stone-200 dark:hover:bg-stone-700"
-                      onClick={() => setSettingsOpen(false)}
-                      to="/login"
-                    >
-                      <ArrowRightOnRectangleIcon
-                        aria-hidden="true"
-                        className="h-5 w-5 text-orange-600 dark:text-orange-400"
-                      />
-                      Sign in
-                    </Link>
-                    <Link
-                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-stone-700 hover:bg-orange-50 dark:text-stone-200 dark:hover:bg-stone-700"
-                      onClick={() => setSettingsOpen(false)}
-                      to="/settings"
-                    >
-                      <Cog6ToothIcon
-                        aria-hidden="true"
-                        className="h-5 w-5 text-orange-600 dark:text-orange-400"
-                      />
-                      Settings
-                    </Link>
-                  </>
-                )}
+                ) : null}
+                <Link
+                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-stone-700 hover:bg-orange-50 dark:text-stone-200 dark:hover:bg-stone-700"
+                  onClick={() => setSettingsOpen(false)}
+                  to="/settings"
+                >
+                  <Cog6ToothIcon
+                    aria-hidden="true"
+                    className="h-5 w-5 text-orange-600 dark:text-orange-400"
+                  />
+                  Settings
+                </Link>
               </Popover>
             </nav>
           </div>

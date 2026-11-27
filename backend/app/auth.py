@@ -1,5 +1,5 @@
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request as UrlRequest, urlopen
 
 from fastapi import Depends, HTTPException, Request, Response, status
 
@@ -50,11 +50,11 @@ def _authelia_username(cookie: str | None, settings: Settings) -> str | None:
     if not cookie:
         return None
     url = f"{settings.authelia_url.rstrip('/')}/api/verify"
-    request = Request(url, headers={"Cookie": cookie}, method="GET")
+    req = UrlRequest(url, headers={"Cookie": cookie}, method="GET")
     try:
-        with urlopen(request, timeout=2) as resp:
+        with urlopen(req, timeout=2) as resp:
             if resp.status != 200:
                 return None
             return (resp.headers.get("Remote-User") or "").strip() or None
-    except (HTTPError, URLError, TimeoutError, ValueError):
+    except (HTTPError, URLError, TimeoutError, ValueError, OSError):
         return None
