@@ -7,8 +7,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     app_base_url: str = "http://localhost:8000"
-    cookie_secure: bool = False
+    authelia_url: str = Field(default="http://authelia:9091", validation_alias="AUTHELIA_URL")
     data_root: Path = Path("/data")
+    # Local-only bypass when not behind Authelia/Caddy. Never enable in production.
+    dev_bypass_auth: bool = Field(default=False, validation_alias="DEV_BYPASS_AUTH")
     fireworks_api_key: str = ""
     fireworks_base_url: str = "https://api.fireworks.ai/inference/v1"
     frontend_dist: Path = Path("frontend/dist")
@@ -27,9 +29,6 @@ class Settings(BaseSettings):
     page_fetch_fallback_enabled: bool = True
     page_fetch_max_retries: int = 2
     page_fetch_min_interval_seconds: float = 0.75
-    recipe_editor_password: str = "recipes"
-    recipe_editor_username: str = "editor"
-    session_secret: str = Field(default="change-me", min_length=8)
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

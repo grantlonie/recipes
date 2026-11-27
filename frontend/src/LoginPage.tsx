@@ -1,19 +1,32 @@
-import type { FormEvent } from 'react'
-import { useState } from 'react'
+import { useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useAuth } from './AuthContext'
 import { Button } from './components/Button'
 import { getSafeReturnTo } from './shareImport'
-import { cardClassName, errorTextClassName } from './themeClasses'
+import { cardClassName } from './themeClasses'
+
+const AUTH_PORTAL_URL =
+  import.meta.env.VITE_AUTH_PORTAL_URL ?? 'https://auth.grantlonie.com'
+
+function autheliaLoginUrl(returnTo: string): string {
+  const target =
+    typeof window !== 'undefined' && returnTo.startsWith('/')
+      ? `${window.location.origin}${returnTo}`
+      : `https://recipes.grantlonie.com${returnTo.startsWith('/') ? returnTo : `/${returnTo}`}`
+  return `${AUTH_PORTAL_URL}/?rd=${encodeURIComponent(target)}`
+}
 
 export function LoginPage() {
-  const { auth, loginError, loginPending, signIn } = useAuth()
+  const { auth } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const [password, setPassword] = useState('')
-  const [username, setUsername] = useState('editor')
   const returnTo = getSafeReturnTo(searchParams.get('returnTo')) ?? '/recipes/new'
+
+  useEffect(() => {
+    if (auth.authenticated) return
+    window.location.href = autheliaLoginUrl(returnTo)
+  }, [auth.authenticated, returnTo])
 
   if (auth.authenticated) {
     return (
@@ -30,35 +43,7 @@ export function LoginPage() {
   return (
     <section className={`mx-auto max-w-md ${cardClassName}`}>
       <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">Editor login</h1>
-      <form className="mt-6 space-y-4" onSubmit={handleLogin}>
-        <label className="block">
-          <span className="text-sm font-semibold text-stone-700 dark:text-stone-200">Username</span>
-          <input
-            className="mt-1 w-full rounded-xl border border-orange-200 bg-white px-3 py-2 outline-none ring-orange-500 focus:ring-2 dark:border-stone-600 dark:bg-stone-900 dark:text-stone-100"
-            onChange={event => setUsername(event.target.value)}
-            value={username}
-          />
-        </label>
-        <label className="block">
-          <span className="text-sm font-semibold text-stone-700 dark:text-stone-200">Password</span>
-          <input
-            className="mt-1 w-full rounded-xl border border-orange-200 bg-white px-3 py-2 outline-none ring-orange-500 focus:ring-2 dark:border-stone-600 dark:bg-stone-900 dark:text-stone-100"
-            onChange={event => setPassword(event.target.value)}
-            type="password"
-            value={password}
-          />
-        </label>
-        <Button className="w-full" disabled={loginPending} type="submit">
-          {loginPending ? 'Signing in...' : 'Sign in'}
-        </Button>
-        {loginError ? <p className={`text-sm ${errorTextClassName}`}>{loginError}</p> : null}
-      </form>
+      <p className="mt-2 text-stone-600 dark:text-stone-400">Redirecting to Authelia…</p>
     </section>
   )
-
-  async function handleLogin(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    await signIn(username, password)
-    navigate(returnTo)
-  }
 }

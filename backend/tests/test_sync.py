@@ -1,13 +1,12 @@
+AUTH = {"Remote-User": "editor"}
+
 from fastapi.testclient import TestClient
 
 
 def test_sync_manifest_and_bundle(tmp_path, monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "http://testserver")
-    monkeypatch.setenv("COOKIE_SECURE", "false")
     monkeypatch.setenv("DATA_ROOT", str(tmp_path))
-    monkeypatch.setenv("RECIPE_EDITOR_PASSWORD", "secret")
-    monkeypatch.setenv("RECIPE_EDITOR_USERNAME", "editor")
-    monkeypatch.setenv("SESSION_SECRET", "test-session-secret")
+    monkeypatch.setenv("DEV_BYPASS_AUTH", "false")
 
     from app.config import get_settings
     from app.main import app
@@ -18,9 +17,6 @@ def test_sync_manifest_and_bundle(tmp_path, monkeypatch):
         empty_manifest = client.get("/api/sync/manifest")
         assert empty_manifest.status_code == 200
         assert empty_manifest.json() == {"recipes": [], "version": 0}
-
-        login = client.post("/api/auth/login", json={"password": "secret", "username": "editor"})
-        assert login.status_code == 200
 
         created = client.post(
             "/api/recipes",
@@ -44,9 +40,7 @@ def test_sync_manifest_and_bundle(tmp_path, monkeypatch):
 
 def test_get_recipe_reads_single_file_without_full_rescan(tmp_path, monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "http://testserver")
-    monkeypatch.setenv("COOKIE_SECURE", "false")
     monkeypatch.setenv("DATA_ROOT", str(tmp_path))
-    monkeypatch.setenv("SESSION_SECRET", "test-session-secret")
 
     from app.config import get_settings
     from app.main import app

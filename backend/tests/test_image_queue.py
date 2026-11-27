@@ -28,7 +28,6 @@ def _settings(tmp_path: Path, **overrides) -> Settings:
     return Settings(
         data_root=tmp_path,
         fireworks_api_key="test",
-        session_secret="test-secret",
         **overrides,
     )
 

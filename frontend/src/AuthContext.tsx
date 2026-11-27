@@ -1,7 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { createContext, type ReactNode, useContext } from 'react'
 
-import { getAuthState, login, logout } from './api'
+import { authLogoutUrl, getAuthState } from './api'
+import { buildLoginUrl } from './shareImport'
 import type { AuthState } from './types'
 
 interface AuthContextValue {
@@ -10,8 +11,8 @@ interface AuthContextValue {
   loginError: string | null
   loginPending: boolean
   logoutPending: boolean
-  signIn: (username: string, password: string) => Promise<void>
-  signOut: () => Promise<void>
+  signIn: (returnTo?: string) => void
+  signOut: () => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -20,24 +21,10 @@ interface AuthProviderProps {
   children: ReactNode
 }
 
-interface LoginInput {
-  password: string
-  username: string
-}
-
 export function AuthProvider({ children }: AuthProviderProps) {
-  const queryClient = useQueryClient()
   const authQuery = useQuery({
     queryFn: getAuthState,
     queryKey: ['auth'],
-  })
-  const loginMutation = useMutation({
-    mutationFn: ({ password, username }: LoginInput) => login(username, password),
-    onSuccess: authState => queryClient.setQueryData(['auth'], authState),
-  })
-  const logoutMutation = useMutation({
-    mutationFn: logout,
-    onSuccess: authState => queryClient.setQueryData(['auth'], authState),
   })
 
   return (
@@ -45,14 +32,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
       value={{
         auth: authQuery.data ?? { authenticated: false },
         authLoading: authQuery.isLoading,
-        loginError: loginMutation.error?.message ?? null,
-        loginPending: loginMutation.isPending,
-        logoutPending: logoutMutation.isPending,
-        signIn: async (username, password) => {
-          await loginMutation.mutateAsync({ password, username })
+        loginError: null,
+        loginPending: false,
+        logoutPending: false,
+        signIn: (returnTo = '/') => {
+          window.location.href = buildLoginUrl(returnTo) // /login → Authelia redirect
         },
-        signOut: async () => {
-          await logoutMutation.mutateAsync()
+        signOut: () => {
+          window.location.href = authLogoutUrl()
         },
       }}
     >

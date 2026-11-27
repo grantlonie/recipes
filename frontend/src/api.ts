@@ -215,15 +215,12 @@ export async function uploadRecipeImage(slug: string, file: File): Promise<strin
   return response.path
 }
 
-export async function login(username: string, password: string): Promise<AuthState> {
-  return request('/api/auth/login', {
-    body: JSON.stringify({ password, username }),
-    method: 'POST',
-  })
-}
+const AUTH_LOGOUT_URL =
+  import.meta.env.VITE_AUTH_LOGOUT_URL ??
+  'https://auth.grantlonie.com/logout?rd=https://recipes.grantlonie.com/'
 
-export async function logout(): Promise<AuthState> {
-  return request('/api/auth/logout', { method: 'POST' })
+export function authLogoutUrl(): string {
+  return AUTH_LOGOUT_URL
 }
 
 export async function updateRecipe(

@@ -1,32 +1,27 @@
-from hmac import compare_digest
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 from fastapi import Depends, HTTPException, Request, Response, status
-from itsdangerous import BadSignature, URLSafeSerializer
 
 from app.config import Settings, get_settings
 from app.models import AuthState, LoginRequest
 
-COOKIE_NAME = "recipe_editor_session"
-
-
-def get_serializer(settings: Settings) -> URLSafeSerializer:
-    return URLSafeSerializer(settings.session_secret, salt="recipe-editor")
-
 
 def current_auth_state(request: Request, settings: Settings = Depends(get_settings)) -> AuthState:
-    cookie = request.cookies.get(COOKIE_NAME)
-    if not cookie:
-        return AuthState(authenticated=False)
+    remote_user = (request.headers.get("remote-user") or "").strip()
+    if remote_user:
+        return AuthState(authenticated=True, username=remote_user)
 
-    try:
-        payload = get_serializer(settings).loads(cookie)
-    except BadSignature:
-        return AuthState(authenticated=False)
+    if settings.dev_bypass_auth:
+        return AuthState(authenticated=True, username="dev")
 
-    username = payload.get("username") if isinstance(payload, dict) else None
-    if username != settings.recipe_editor_username:
-        return AuthState(authenticated=False)
-    return AuthState(authenticated=True, username=username)
+    # Public GET routes do not run Caddy forward_auth, so Remote-User is absent.
+    # Resolve identity from the Authelia session cookie when present.
+    username = _authelia_username(request.headers.get("cookie"), settings)
+    if username:
+        return AuthState(authenticated=True, username=username)
+
+    return AuthState(authenticated=False)
 
 
 def require_editor(auth_state: AuthState = Depends(current_auth_state)) -> AuthState:
@@ -38,23 +33,28 @@ def require_editor(auth_state: AuthState = Depends(current_auth_state)) -> AuthS
 
 
 def login(response: Response, payload: LoginRequest, settings: Settings) -> AuthState:
-    valid_username = compare_digest(payload.username, settings.recipe_editor_username)
-    valid_password = compare_digest(payload.password, settings.recipe_editor_password)
-    if not (valid_username and valid_password):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
-
-    token = get_serializer(settings).dumps({"username": payload.username})
-    response.set_cookie(
-        COOKIE_NAME,
-        token,
-        httponly=True,
-        max_age=60 * 60 * 24 * 30,
-        samesite="lax",
-        secure=settings.cookie_secure,
+    # Owned by Authelia; keep the route so old clients get a clear error.
+    del response, payload, settings
+    raise HTTPException(
+        status_code=status.HTTP_410_GONE,
+        detail="Use Authelia at https://auth.grantlonie.com to sign in",
     )
-    return AuthState(authenticated=True, username=payload.username)
 
 
 def logout(response: Response) -> AuthState:
-    response.delete_cookie(COOKIE_NAME)
+    del response
     return AuthState(authenticated=False)
+
+
+def _authelia_username(cookie: str | None, settings: Settings) -> str | None:
+    if not cookie:
+        return None
+    url = f"{settings.authelia_url.rstrip('/')}/api/verify"
+    request = Request(url, headers={"Cookie": cookie}, method="GET")
+    try:
+        with urlopen(request, timeout=2) as resp:
+            if resp.status != 200:
+                return None
+            return (resp.headers.get("Remote-User") or "").strip() or None
+    except (HTTPError, URLError, TimeoutError, ValueError):
+        return None

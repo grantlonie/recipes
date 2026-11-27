@@ -66,7 +66,7 @@ npm install
 npm run dev
 ```
 
-Copy `.env.example` to `.env` and change `RECIPE_EDITOR_PASSWORD` and `SESSION_SECRET`.
+Copy `.env.example` to `.env`. Production uses Authelia; for local work set `DEV_BYPASS_AUTH=true`.
 
 ## Data Layout
 
@@ -139,8 +139,8 @@ env-configurable via `IMPORT_MAX_*` (see `.env.example`).
 | `DATA_ROOT` | Root data directory inside the container (`/data`) |
 | `FRONTEND_DIST` | Built frontend static files path |
 | `HOST_DATA_ROOT` | Host path mounted to `DATA_ROOT` in Compose |
-| `RECIPE_EDITOR_USERNAME` / `RECIPE_EDITOR_PASSWORD` | Editor login credentials |
-| `SESSION_SECRET` | Signed session cookie secret |
+| `DEV_BYPASS_AUTH` | Local-only auth bypass when not behind Authelia |
+| `AUTHELIA_URL` | Authelia base URL for session checks (`http://authelia:9091`) |
 | `FIREWORKS_API_KEY` | Fireworks API key for recipe import |
 | `IFRAMELY_API_KEY` | Optional Iframely key for image scrape fallback on 403/429 |
 | `IMPORT_MODEL_TEXT` / `IMPORT_MODEL_VISION` / `IMPORT_MODEL_REPAIR` / `IMPORT_MODEL_BULK` | Optional bootstrap defaults until models are saved in Settings |

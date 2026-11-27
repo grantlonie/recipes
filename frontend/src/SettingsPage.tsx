@@ -24,9 +24,8 @@ export function SettingsPage() {
     run()
   }
 
-  async function handleSignOut() {
-    await signOut()
-    navigate('/')
+  function handleSignOut() {
+    signOut()
   }
 
   return (

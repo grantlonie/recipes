@@ -1,3 +1,5 @@
+AUTH = {"Remote-User": "editor"}
+
 from fastapi.testclient import TestClient
 import pytest
 
@@ -36,11 +38,8 @@ def test_find_by_name_matches_hyphen_and_space_variants(tmp_path):
 
 def test_ingredient_catalog_seed_and_crud(tmp_path, monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "http://testserver")
-    monkeypatch.setenv("COOKIE_SECURE", "false")
     monkeypatch.setenv("DATA_ROOT", str(tmp_path))
-    monkeypatch.setenv("RECIPE_EDITOR_PASSWORD", "secret")
-    monkeypatch.setenv("RECIPE_EDITOR_USERNAME", "editor")
-    monkeypatch.setenv("SESSION_SECRET", "test-session-secret")
+    monkeypatch.setenv("DEV_BYPASS_AUTH", "false")
 
     from app.config import get_settings
     from app.main import app
@@ -60,11 +59,9 @@ def test_ingredient_catalog_seed_and_crud(tmp_path, monkeypatch):
         )
         assert denied.status_code == 401
 
-        login = client.post("/api/auth/login", json={"password": "secret", "username": "editor"})
-        assert login.status_code == 200
-
         created = client.put(
             "/api/ingredients",
+            headers=AUTH,
             json={"name": "Rye Flour", "density_kg_m3": 500, "aliases": ["Rye"]},
         )
         assert created.status_code == 200
@@ -73,22 +70,20 @@ def test_ingredient_catalog_seed_and_crud(tmp_path, monkeypatch):
 
         weight_only = client.put(
             "/api/ingredients",
+            headers=AUTH,
             json={"name": "brisket", "density_kg_m3": None, "aliases": []},
         )
         assert weight_only.status_code == 200
         assert weight_only.json()["density_kg_m3"] is None
 
-        deleted = client.delete("/api/ingredients/rye%20flour")
+        deleted = client.delete("/api/ingredients/rye%20flour", headers=AUTH)
         assert deleted.status_code == 204
 
 
 def test_estimate_density_requires_auth(tmp_path, monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "http://testserver")
-    monkeypatch.setenv("COOKIE_SECURE", "false")
     monkeypatch.setenv("DATA_ROOT", str(tmp_path))
-    monkeypatch.setenv("RECIPE_EDITOR_PASSWORD", "secret")
-    monkeypatch.setenv("RECIPE_EDITOR_USERNAME", "editor")
-    monkeypatch.setenv("SESSION_SECRET", "test-session-secret")
+    monkeypatch.setenv("DEV_BYPASS_AUTH", "false")
 
     from app.config import get_settings
     from app.main import app
@@ -105,11 +100,8 @@ def test_estimate_density_requires_auth(tmp_path, monkeypatch):
 
 def test_estimate_density_returns_estimates(tmp_path, monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "http://testserver")
-    monkeypatch.setenv("COOKIE_SECURE", "false")
     monkeypatch.setenv("DATA_ROOT", str(tmp_path))
-    monkeypatch.setenv("RECIPE_EDITOR_PASSWORD", "secret")
-    monkeypatch.setenv("RECIPE_EDITOR_USERNAME", "editor")
-    monkeypatch.setenv("SESSION_SECRET", "test-session-secret")
+    monkeypatch.setenv("DEV_BYPASS_AUTH", "false")
 
     from app.config import get_settings
     from app.main import app
@@ -124,11 +116,10 @@ def test_estimate_density_returns_estimates(tmp_path, monkeypatch):
     monkeypatch.setattr("app.main.estimate_ingredient_densities", fake_estimate)
 
     with TestClient(app) as client:
-        login = client.post("/api/auth/login", json={"password": "secret", "username": "editor"})
-        assert login.status_code == 200
 
         response = client.post(
             "/api/ingredients/estimate-density",
+            headers=AUTH,
             json={"names": ["rye flour"]},
         )
         assert response.status_code == 200

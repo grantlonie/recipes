@@ -1,13 +1,12 @@
+AUTH = {"Remote-User": "editor"}
+
 from fastapi.testclient import TestClient
 
 
 def test_source_text_format_returns_extracted_text_and_website_url(tmp_path, monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "http://testserver")
-    monkeypatch.setenv("COOKIE_SECURE", "false")
     monkeypatch.setenv("DATA_ROOT", str(tmp_path))
-    monkeypatch.setenv("RECIPE_EDITOR_PASSWORD", "secret")
-    monkeypatch.setenv("RECIPE_EDITOR_USERNAME", "editor")
-    monkeypatch.setenv("SESSION_SECRET", "test-session-secret")
+    monkeypatch.setenv("DEV_BYPASS_AUTH", "false")
 
     recipe_dir = tmp_path / "recipes" / "chili"
     recipe_dir.mkdir(parents=True)

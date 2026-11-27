@@ -1,13 +1,12 @@
 from fastapi.testclient import TestClient
 
+AUTH = {"Remote-User": "editor"}
+
 
 def test_public_reads_and_protected_writes(tmp_path, monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "http://testserver")
-    monkeypatch.setenv("COOKIE_SECURE", "false")
     monkeypatch.setenv("DATA_ROOT", str(tmp_path))
-    monkeypatch.setenv("RECIPE_EDITOR_PASSWORD", "secret")
-    monkeypatch.setenv("RECIPE_EDITOR_USERNAME", "editor")
-    monkeypatch.setenv("SESSION_SECRET", "test-session-secret")
+    monkeypatch.setenv("DEV_BYPASS_AUTH", "false")
 
     from app.config import get_settings
     from app.main import app
@@ -23,11 +22,9 @@ def test_public_reads_and_protected_writes(tmp_path, monkeypatch):
         )
         assert denied.status_code == 401
 
-        login = client.post("/api/auth/login", json={"password": "secret", "username": "editor"})
-        assert login.status_code == 200
-
         created = client.post(
             "/api/recipes",
+            headers=AUTH,
             json={"content": "---\ntitle: Chili\n---\n\nAdd @beans{2}.", "slug": "chili"},
         )
         assert created.status_code == 200
@@ -38,6 +35,7 @@ def test_public_reads_and_protected_writes(tmp_path, monkeypatch):
 
         renamed = client.put(
             "/api/recipes/chili",
+            headers=AUTH,
             json={
                 "content": "---\ntitle: Chicken Soup\n---\n\nAdd @beans{2}.",
                 "slug": "chicken-soup",

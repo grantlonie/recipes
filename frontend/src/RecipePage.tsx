@@ -1372,3 +1372,5 @@ function formatIngredientFromToken(
   }
   return `${formatted} ${formatIngredientLabel(token.name, token.note)}`
 }
+
+

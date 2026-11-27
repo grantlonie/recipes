@@ -1,3 +1,5 @@
+AUTH = {"Remote-User": "editor"}
+
 from fastapi.testclient import TestClient
 import pytest
 
@@ -102,11 +104,8 @@ def test_rewrite_ingredient_name_updates_recipes(tmp_path):
 
 def test_rename_api_rewrites_recipes_and_rejects_collision(tmp_path, monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "http://testserver")
-    monkeypatch.setenv("COOKIE_SECURE", "false")
     monkeypatch.setenv("DATA_ROOT", str(tmp_path))
-    monkeypatch.setenv("RECIPE_EDITOR_PASSWORD", "secret")
-    monkeypatch.setenv("RECIPE_EDITOR_USERNAME", "editor")
-    monkeypatch.setenv("SESSION_SECRET", "test-session-secret")
+    monkeypatch.setenv("DEV_BYPASS_AUTH", "false")
 
     from app.config import get_settings
     from app.main import app
@@ -114,22 +113,23 @@ def test_rename_api_rewrites_recipes_and_rejects_collision(tmp_path, monkeypatch
     get_settings.cache_clear()
 
     with TestClient(app) as client:
-        login = client.post("/api/auth/login", json={"password": "secret", "username": "editor"})
-        assert login.status_code == 200
 
         created = client.put(
             "/api/ingredients",
+            headers=AUTH,
             json={"name": "zz-test-stock", "density_kg_m3": 1000, "aliases": []},
         )
         assert created.status_code == 200
 
         client.put(
             "/api/ingredients",
+            headers=AUTH,
             json={"name": "zz-test-broth", "density_kg_m3": 1000, "aliases": []},
         )
 
         write = client.post(
             "/api/recipes",
+            headers=AUTH,
             json={
                 "slug": "soup",
                 "content": "---\ntitle: Soup\n---\n\nHeat @zz-test-stock{1%cup}.\n",
@@ -139,6 +139,7 @@ def test_rename_api_rewrites_recipes_and_rejects_collision(tmp_path, monkeypatch
 
         renamed = client.post(
             "/api/ingredients/rename",
+            headers=AUTH,
             json={
                 "old_name": "zz-test-stock",
                 "ingredient": {
@@ -158,6 +159,7 @@ def test_rename_api_rewrites_recipes_and_rejects_collision(tmp_path, monkeypatch
 
         conflict = client.post(
             "/api/ingredients/rename",
+            headers=AUTH,
             json={
                 "old_name": "zz-renamed-stock",
                 "ingredient": {

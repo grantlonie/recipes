@@ -1,3 +1,5 @@
+AUTH = {"Remote-User": "editor"}
+
 import json
 
 from app.config import Settings
@@ -12,7 +14,6 @@ def test_resolve_falls_back_to_env_defaults(tmp_path):
         import_model_repair="accounts/fireworks/models/repair-default",
         import_model_text="accounts/fireworks/models/text-default",
         import_model_vision="accounts/fireworks/models/vision-default",
-        session_secret="test-session-secret",
     )
     models = resolve_import_models(settings)
     assert models.text == "accounts/fireworks/models/text-default"
@@ -22,7 +23,7 @@ def test_resolve_falls_back_to_env_defaults(tmp_path):
 
 
 def test_save_and_resolve_round_trip(tmp_path):
-    settings = Settings(data_root=tmp_path, session_secret="test-session-secret")
+    settings = Settings(data_root=tmp_path)
     saved = save_import_models(
         settings,
         ImportModelSettings(
@@ -40,11 +41,8 @@ def test_save_and_resolve_round_trip(tmp_path):
 
 def test_import_models_api(tmp_path, monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "http://testserver")
-    monkeypatch.setenv("COOKIE_SECURE", "false")
     monkeypatch.setenv("DATA_ROOT", str(tmp_path))
-    monkeypatch.setenv("RECIPE_EDITOR_PASSWORD", "secret")
-    monkeypatch.setenv("RECIPE_EDITOR_USERNAME", "editor")
-    monkeypatch.setenv("SESSION_SECRET", "test-session-secret")
+    monkeypatch.setenv("DEV_BYPASS_AUTH", "false")
     monkeypatch.setenv("IMPORT_MODEL_TEXT", "accounts/fireworks/models/env-text")
     monkeypatch.setenv("IMPORT_MODEL_VISION", "accounts/fireworks/models/env-vision")
     monkeypatch.setenv("IMPORT_MODEL_REPAIR", "accounts/fireworks/models/env-repair")
@@ -58,10 +56,7 @@ def test_import_models_api(tmp_path, monkeypatch):
     with TestClient(app) as client:
         assert client.get("/api/settings/import-models").status_code == 401
 
-        login = client.post("/api/auth/login", json={"password": "secret", "username": "editor"})
-        assert login.status_code == 200
-
-        current = client.get("/api/settings/import-models")
+        current = client.get("/api/settings/import-models", headers=AUTH)
         assert current.status_code == 200
         body = current.json()
         assert body["text"] == "accounts/fireworks/models/env-text"
@@ -70,6 +65,7 @@ def test_import_models_api(tmp_path, monkeypatch):
 
         updated = client.put(
             "/api/settings/import-models",
+            headers=AUTH,
             json={
                 "bulk": "accounts/fireworks/models/bulk-saved",
                 "repair": "accounts/fireworks/models/repair-saved",
@@ -80,6 +76,6 @@ def test_import_models_api(tmp_path, monkeypatch):
         assert updated.status_code == 200
         assert updated.json()["text"] == "accounts/fireworks/models/text-saved"
 
-        again = client.get("/api/settings/import-models")
+        again = client.get("/api/settings/import-models", headers=AUTH)
         assert again.json()["vision"] == "accounts/fireworks/models/vision-saved"
         assert (tmp_path / "import_models.json").exists()

@@ -6,7 +6,8 @@ services:
       - .env
     environment:
       APP_BASE_URL: http://localhost:5173
-      COOKIE_SECURE: "false"
+      AUTHELIA_URL: http://authelia:9091
+      DEV_BYPASS_AUTH: "true"
       DATA_ROOT: /data
       FRONTEND_DIST: /app/frontend/dist
     ports:
