@@ -55,8 +55,19 @@ export async function getRecipes(query: string): Promise<RecipeSummary[]> {
   return (data as SearchResult[]).map(result => result.recipe)
 }
 
-export async function getScaledRecipe(slug: string, servings: number): Promise<RecipeDetail> {
-  return request(`/api/recipe-scale/${slug}?servings=${servings}`)
+export async function getScaledRecipe(
+  slug: string,
+  options: { hydration?: number; servings?: number }
+): Promise<RecipeDetail> {
+  const params = new URLSearchParams()
+  if (options.hydration != null) {
+    params.set('hydration', String(options.hydration))
+  }
+  if (options.servings != null) {
+    params.set('servings', String(options.servings))
+  }
+  const query = params.toString()
+  return request(`/api/recipe-scale/${slug}${query ? `?${query}` : ''}`)
 }
 
 export async function getSourceText(
@@ -132,19 +143,22 @@ export async function importRecipe(url: string): Promise<ImportPreview> {
   }
 }
 
-export async function importRecipeText(text: string): Promise<ImportPreview> {
+export async function importRecipeText(text: string, instruction?: string): Promise<ImportPreview> {
   const controller = new AbortController()
   const timeoutId = window.setTimeout(() => controller.abort(), 100_000)
 
   try {
     return await request('/api/import/text', {
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({
+        instruction: instruction?.trim() || undefined,
+        text,
+      }),
       method: 'POST',
       signal: controller.signal,
     })
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
-      throw new Error("Couldn't rewrite this recipe. The rewrite timed out.")
+      throw new Error("Couldn't update this recipe. The request timed out.")
     }
     throw error
   } finally {
