@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { useAuth } from './AuthContext'
@@ -6,15 +7,41 @@ import { Button } from './components/Button'
 import { ImportModelsSettings } from './components/ImportModelsSettings'
 import { ThemePicker } from './components/ThemePicker'
 import { UnitSystemToggle } from './components/UnitSystemToggle'
+import { getLocalSummaries } from './db'
+import { useRecipeSync } from './RecipeSyncContext'
 import { buildLoginUrl } from './shareImport'
 import { cardClassName } from './themeClasses'
 import { isMassUnitSystem } from './units'
 import { useUnitSystem } from './UnitSystemContext'
 
+const editorLinkClassName =
+  'inline-flex rounded-full bg-orange-100 px-4 py-2 text-sm font-semibold text-orange-800 hover:bg-orange-200 dark:bg-stone-700 dark:text-orange-200 dark:hover:bg-stone-600'
+
 export function SettingsPage() {
-  const { auth, logoutPending, signIn, signOut } = useAuth()
+  const { auth, authLoading, logoutPending, signIn, signOut } = useAuth()
+  const { localRevision } = useRecipeSync()
   const { preferSmallSpoons, setPreferSmallSpoons, unitSystem } = useUnitSystem()
   const navigate = useNavigate()
+  const [needsReviewCount, setNeedsReviewCount] = useState(0)
+
+  useEffect(() => {
+    if (!auth.authenticated) {
+      setNeedsReviewCount(0)
+      return
+    }
+    let cancelled = false
+    getLocalSummaries().then(summaries => {
+      if (cancelled) {
+        return
+      }
+      setNeedsReviewCount(
+        summaries.filter(recipe => recipe.review && recipe.review.length > 0).length
+      )
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [auth.authenticated, localRevision])
 
   function requireEditor(run: () => void) {
     if (!auth.authenticated) {
@@ -72,6 +99,25 @@ export function SettingsPage() {
           ) : null}
         </div>
 
+        {auth.authenticated ? (
+          <div>
+            <h2 className="text-sm font-semibold text-stone-700 dark:text-stone-200">Library</h2>
+            <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
+              Ingredient catalog and recipes that still need review.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link className={editorLinkClassName} to="/ingredients">
+                Ingredients
+              </Link>
+              {needsReviewCount > 0 ? (
+                <Link className={editorLinkClassName} to="/review">
+                  Needs review ({needsReviewCount})
+                </Link>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
         <div>
           <h2 className="text-sm font-semibold text-stone-700 dark:text-stone-200">Files</h2>
           <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
@@ -93,7 +139,9 @@ export function SettingsPage() {
 
         <div>
           <h2 className="text-sm font-semibold text-stone-700 dark:text-stone-200">Account</h2>
-          {auth.authenticated ? (
+          {authLoading ? (
+            <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">Checking sign-in...</p>
+          ) : auth.authenticated ? (
             <>
               <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
                 Signed in{auth.username ? ` as ${auth.username}` : ''} via Authelia.

@@ -1,5 +1,7 @@
+import json
 from urllib.error import HTTPError, URLError
-from urllib.request import Request as UrlRequest, urlopen
+from urllib.request import Request as UrlRequest
+from urllib.request import urlopen
 
 from fastapi import Depends, HTTPException, Request, Response, status
 
@@ -16,7 +18,7 @@ def current_auth_state(request: Request, settings: Settings = Depends(get_settin
         return AuthState(authenticated=True, username="dev")
 
     # Public GET routes do not run Caddy forward_auth, so Remote-User is absent.
-    # Resolve identity from the Authelia session cookie when present.
+    # /api/verify only authorizes a target URL and omits the user on bypass rules.
     username = _authelia_username(request.headers.get("cookie"), settings)
     if username:
         return AuthState(authenticated=True, username=username)
@@ -49,12 +51,32 @@ def logout(response: Response) -> AuthState:
 def _authelia_username(cookie: str | None, settings: Settings) -> str | None:
     if not cookie:
         return None
-    url = f"{settings.authelia_url.rstrip('/')}/api/verify"
-    req = UrlRequest(url, headers={"Cookie": cookie}, method="GET")
+    url = f"{settings.authelia_url.rstrip('/')}/api/state"
+    req = UrlRequest(
+        url,
+        headers={"Accept": "application/json", "Cookie": cookie},
+        method="GET",
+    )
     try:
         with urlopen(req, timeout=2) as resp:
             if resp.status != 200:
                 return None
-            return (resp.headers.get("Remote-User") or "").strip() or None
+            payload = json.loads(resp.read().decode())
     except (HTTPError, URLError, TimeoutError, ValueError, OSError):
         return None
+    return _username_from_state(payload)
+
+
+def _username_from_state(payload: object) -> str | None:
+    if not isinstance(payload, dict):
+        return None
+    data = payload.get("data")
+    if not isinstance(data, dict):
+        data = payload
+    username = str(data.get("username") or "").strip()
+    if not username:
+        return None
+    level = data.get("authentication_level")
+    if isinstance(level, int) and level < 1:
+        return None
+    return username

@@ -1,7 +1,5 @@
 import {
-  BeakerIcon,
   BookmarkIcon as BookmarkIconOutline,
-  ClipboardDocumentListIcon,
   ClockIcon,
   Cog6ToothIcon,
   GlobeAltIcon,
@@ -13,8 +11,7 @@ import type { ChangeEvent } from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router-dom'
 
-import { useAuth } from './AuthContext'
-import { getLocalSitesByCount, getLocalSummaries, getLocalTags, type LocalSiteCount } from './db'
+import { getLocalSitesByCount, getLocalTags, type LocalSiteCount } from './db'
 import { formatSiteLabel } from './site'
 import { HomePage } from './HomePage'
 import { ImportPage } from './ImportPage'
@@ -33,6 +30,7 @@ import { BrandMark } from './components/BrandMark'
 import { IconButton } from './components/IconButton'
 import { Popover } from './components/Popover'
 import { TimerDialog } from './components/TimerDialog'
+import { Tooltip } from './components/Tooltip'
 
 export function App() {
   return (
@@ -49,11 +47,7 @@ export function App() {
 }
 
 function AppShell() {
-  const { auth } = useAuth()
-  const { localRevision } = useRecipeSync()
   const { openDialog, remainingMs, status } = useTimer()
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [needsReviewCount, setNeedsReviewCount] = useState(0)
   const location = useLocation()
   const isHome = location.pathname === '/'
   const isIngredients = location.pathname === '/ingredients'
@@ -62,25 +56,6 @@ function AppShell() {
     !location.pathname.startsWith('/recipes/edit') &&
     location.pathname !== '/recipes/new'
   const timerActive = status !== 'idle'
-
-  useEffect(() => {
-    if (!auth.authenticated) {
-      setNeedsReviewCount(0)
-      return
-    }
-    let cancelled = false
-    getLocalSummaries().then(summaries => {
-      if (cancelled) {
-        return
-      }
-      setNeedsReviewCount(
-        summaries.filter(recipe => recipe.review && recipe.review.length > 0).length
-      )
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [auth.authenticated, localRevision])
 
   return (
     <div
@@ -121,60 +96,16 @@ function AppShell() {
                   tooltip={{ content: 'Timer' }}
                 />
               )}
-              <Popover
-                onClose={() => setSettingsOpen(false)}
-                open={settingsOpen}
-                trigger={
-                  <IconButton
-                    aria-expanded={settingsOpen}
-                    aria-haspopup="menu"
-                    aria-label="Settings"
-                    className="h-10 w-10"
-                    icon={<Cog6ToothIcon aria-hidden="true" className="h-7 w-7" />}
-                    onClick={() => setSettingsOpen(open => !open)}
-                  />
-                }
-              >
-                {auth.authenticated ? (
-                  <>
-                    <Link
-                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-stone-700 hover:bg-orange-50 dark:text-stone-200 dark:hover:bg-stone-700"
-                      onClick={() => setSettingsOpen(false)}
-                      to="/ingredients"
-                    >
-                      <BeakerIcon
-                        aria-hidden="true"
-                        className="h-5 w-5 text-orange-600 dark:text-orange-400"
-                      />
-                      Ingredients
-                    </Link>
-                    {needsReviewCount > 0 ? (
-                      <Link
-                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-stone-700 hover:bg-orange-50 dark:text-stone-200 dark:hover:bg-stone-700"
-                        onClick={() => setSettingsOpen(false)}
-                        to="/review"
-                      >
-                        <ClipboardDocumentListIcon
-                          aria-hidden="true"
-                          className="h-5 w-5 text-orange-600 dark:text-orange-400"
-                        />
-                        Needs review ({needsReviewCount})
-                      </Link>
-                    ) : null}
-                  </>
-                ) : null}
+              <Tooltip content="Settings">
                 <Link
-                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-stone-700 hover:bg-orange-50 dark:text-stone-200 dark:hover:bg-stone-700"
-                  onClick={() => setSettingsOpen(false)}
+                  aria-current={location.pathname === '/settings' ? 'page' : undefined}
+                  aria-label="Settings"
+                  className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-stone-700 transition hover:bg-orange-100 dark:text-stone-200 dark:hover:bg-stone-700"
                   to="/settings"
                 >
-                  <Cog6ToothIcon
-                    aria-hidden="true"
-                    className="h-5 w-5 text-orange-600 dark:text-orange-400"
-                  />
-                  Settings
+                  <Cog6ToothIcon aria-hidden="true" className="h-7 w-7" />
                 </Link>
-              </Popover>
+              </Tooltip>
             </nav>
           </div>
 
