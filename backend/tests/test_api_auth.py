@@ -1,5 +1,4 @@
-import json
-from urllib.error import HTTPError
+from urllib.error import URLError
 
 from fastapi.testclient import TestClient
 
@@ -50,15 +49,12 @@ def test_public_reads_and_protected_writes(tmp_path, monkeypatch):
         assert client.get("/api/recipes/chicken-soup").status_code == 200
 
 
-class _BodyResponse:
-    def __init__(self, body: bytes, status: int = 200) -> None:
+class _AutheliaResponse:
+    def __init__(self, status: int, headers: dict[str, str] | None = None) -> None:
         self.status = status
-        self._body = body
+        self.headers = headers or {}
 
-    def read(self) -> bytes:
-        return self._body
-
-    def __enter__(self) -> "_BodyResponse":
+    def __enter__(self) -> "_AutheliaResponse":
         return self
 
     def __exit__(self, *_args: object) -> bool:
@@ -80,38 +76,40 @@ def _auth_client(tmp_path, monkeypatch):
 
 def test_auth_me_reads_authelia_session(tmp_path, monkeypatch):
     app = _auth_client(tmp_path, monkeypatch)
-    body = json.dumps(
-        {
-            "data": {
-                "authentication_level": 1,
-                "factor_knowledge": True,
-                "username": "grant",
-            },
-            "status": "OK",
-        }
-    ).encode()
 
-    def fake_urlopen(req, timeout=2):
+    def fake_open(req, timeout=2):
         assert timeout == 2
-        assert req.full_url == "http://authelia.test/api/state"
+        assert req.full_url == "http://authelia.test/api/authz/forward-auth"
+        assert req.get_method() == "GET"
         assert req.get_header("Cookie") == "authelia_session=abc"
-        return _BodyResponse(body)
+        assert req.get_header("X-forwarded-host") == "recipes.grantlonie.com"
+        assert req.get_header("X-forwarded-proto") == "https"
+        assert req.get_header("X-forwarded-method") == "GET"
+        assert req.get_header("X-forwarded-uri") == "/api/auth/me"
+        return _AutheliaResponse(200, {"Remote-User": "grant"})
 
-    monkeypatch.setattr("app.auth.urlopen", fake_urlopen)
+    monkeypatch.setattr("app.auth._open_authelia", fake_open)
 
     with TestClient(app) as client:
-        response = client.get("/api/auth/me", headers={"Cookie": "authelia_session=abc"})
+        response = client.get(
+            "/api/auth/me",
+            headers={
+                "Cookie": "authelia_session=abc",
+                "X-Forwarded-Host": "recipes.grantlonie.com",
+                "X-Forwarded-Proto": "https",
+            },
+        )
 
     assert response.status_code == 200
     assert response.json() == {"authenticated": True, "username": "grant"}
 
 
-def test_auth_me_ignores_anonymous_authelia_session(tmp_path, monkeypatch):
+def test_auth_me_ignores_denied_authelia_session(tmp_path, monkeypatch):
     app = _auth_client(tmp_path, monkeypatch)
-    body = json.dumps(
-        {"data": {"authentication_level": 0, "username": ""}, "status": "OK"}
-    ).encode()
-    monkeypatch.setattr("app.auth.urlopen", lambda *_args, **_kwargs: _BodyResponse(body))
+    monkeypatch.setattr(
+        "app.auth._open_authelia",
+        lambda *_args, **_kwargs: _AutheliaResponse(401),
+    )
 
     with TestClient(app) as client:
         response = client.get("/api/auth/me", headers={"Cookie": "authelia_session=abc"})
@@ -123,10 +121,10 @@ def test_auth_me_ignores_anonymous_authelia_session(tmp_path, monkeypatch):
 def test_auth_me_treats_authelia_errors_as_signed_out(tmp_path, monkeypatch):
     app = _auth_client(tmp_path, monkeypatch)
 
-    def fake_urlopen(*_args, **_kwargs):
-        raise HTTPError("http://authelia.test/api/state", 403, "Forbidden", None, None)
+    def fake_open(*_args, **_kwargs):
+        raise URLError("authelia down")
 
-    monkeypatch.setattr("app.auth.urlopen", fake_urlopen)
+    monkeypatch.setattr("app.auth._open_authelia", fake_open)
 
     with TestClient(app) as client:
         response = client.get("/api/auth/me", headers={"Cookie": "authelia_session=abc"})
@@ -138,10 +136,10 @@ def test_auth_me_treats_authelia_errors_as_signed_out(tmp_path, monkeypatch):
 def test_remote_user_skips_authelia(tmp_path, monkeypatch):
     app = _auth_client(tmp_path, monkeypatch)
 
-    def fake_urlopen(*_args, **_kwargs):
+    def fake_open(*_args, **_kwargs):
         raise AssertionError("Authelia should not be called when Remote-User is set")
 
-    monkeypatch.setattr("app.auth.urlopen", fake_urlopen)
+    monkeypatch.setattr("app.auth._open_authelia", fake_open)
 
     with TestClient(app) as client:
         response = client.get("/api/auth/me", headers=AUTH)
